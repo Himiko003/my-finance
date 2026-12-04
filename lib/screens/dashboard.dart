@@ -218,6 +218,29 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     return months[month - 1];
   }
 
+  String getTimeGreeting([DateTime? dateTime]) {
+    final hour = (dateTime ?? DateTime.now()).hour;
+    if (hour >= 5 && hour < 11) return 'Selamat Pagi';
+    if (hour >= 11 && hour < 15) return 'Selamat Siang';
+    if (hour >= 15 && hour < 18) return 'Selamat Sore';
+    return 'Selamat Malam';
+  }
+
+  String getTodayDateLabel([DateTime? dateTime]) {
+    const days = [
+      'Senin',
+      'Selasa',
+      'Rabu',
+      'Kamis',
+      'Jumat',
+      'Sabtu',
+      'Minggu',
+    ];
+    final date = dateTime ?? DateTime.now();
+    final dayName = days[date.weekday - 1];
+    return '$dayName, ${date.day} ${getMonthName(date.month)} ${date.year} • Pantau arus kasmu hari ini.';
+  }
+
   String getShortMonthName(int month) {
     const months = [
       'Jan',
@@ -890,7 +913,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
               // ==================================================
 
               Text(
-                'Halo, Bro',
+                getTimeGreeting(),
                 style: TextStyle(
                   color: textColor,
                   fontSize: 28,
@@ -901,7 +924,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
               const SizedBox(height: 4),
 
               Text(
-                'Ini ringkasan keuanganmu.',
+                getTodayDateLabel(),
                 style: TextStyle(
                   color: mutedTextColor,
                   fontSize: 13,

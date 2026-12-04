@@ -32,9 +32,13 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    // Verify app title and greeting render after splash transition
+    // Verify app title and time-based greeting render after splash transition
     expect(find.text('MyFinance'), findsOneWidget);
-    expect(find.text('Halo, Bro'), findsOneWidget);
+    final hasGreeting = find.text('Selamat Pagi').evaluate().isNotEmpty ||
+        find.text('Selamat Siang').evaluate().isNotEmpty ||
+        find.text('Selamat Sore').evaluate().isNotEmpty ||
+        find.text('Selamat Malam').evaluate().isNotEmpty;
+    expect(hasGreeting, isTrue);
     expect(find.text('TOTAL SALDO'), findsOneWidget);
     expect(find.text('Akses Cepat'), findsOneWidget);
 
