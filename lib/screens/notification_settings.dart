@@ -4,6 +4,7 @@ import '../models/pending_transaction.dart';
 import '../services/notification_service.dart';
 import '../services/category_service.dart';
 import '../services/notification_parser.dart';
+import '../theme/app_tokens.dart';
 
 class NotificationSettingsScreen extends StatefulWidget {
   const NotificationSettingsScreen({super.key});
@@ -16,6 +17,7 @@ class NotificationSettingsScreen extends StatefulWidget {
 class _NotificationSettingsScreenState
     extends State<NotificationSettingsScreen> with WidgetsBindingObserver {
   bool _hasNotificationAccess = false;
+  bool _isCheckingPermission = true;
 
   final List<Map<String, dynamic>> _sources = [
     {'name': 'BCA', 'color': const Color(0xFF005DAA), 'icon': Icons.account_balance},
@@ -57,6 +59,7 @@ class _NotificationSettingsScreenState
     if (mounted) {
       setState(() {
         _hasNotificationAccess = granted;
+        _isCheckingPermission = false;
       });
     }
   }
@@ -99,20 +102,20 @@ class _NotificationSettingsScreenState
 
   @override
   Widget build(BuildContext context) {
-    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final bool isDark = AppTokens.isDark(context);
 
-    final Color pageBackground =
-        isDark ? const Color(0xFF0F1522) : const Color(0xFFF4F1EA);
-    final Color cardColor = isDark ? const Color(0xFF182131) : Colors.white;
-    final Color inputColor =
-        isDark ? const Color(0xFF202A3A) : const Color(0xFFF4F1EA);
-    final Color textColor = isDark ? Colors.white : const Color(0xFF172033);
-    final Color mutedTextColor =
-        isDark ? const Color(0xFFADB5C4) : Colors.grey.shade600;
-    const Color goldAccent = Color(0xFFE8B85C);
-    const Color primaryNavy = Color(0xFF172033);
-    final Color primaryBtnColor = isDark ? goldAccent : primaryNavy;
-    final Color primaryBtnTextColor = isDark ? primaryNavy : Colors.white;
+    final Color pageBackground = AppTokens.pageBg(context);
+    final Color cardColor = AppTokens.cardBg(context);
+    final Color inputColor = AppTokens.inputBg(context);
+    final Color textColor = AppTokens.textPrimary(context);
+    final Color mutedTextColor = AppTokens.textMuted(context);
+    const Color goldAccent = AppTokens.gold;
+    const Color primaryNavy = AppTokens.navy;
+    final Color primaryBtnColor = AppTokens.primaryBtnBg(context);
+    final Color primaryBtnTextColor = AppTokens.primaryBtnFg(context);
+    final Color successColor = AppTokens.incomeColor(context);
+    final Color dangerColor = AppTokens.expenseColor(context);
+    final Color warningColor = AppTokens.warningColor(context);
 
     final pendingList = NotificationService.pendingTransactions;
 
@@ -151,14 +154,7 @@ class _NotificationSettingsScreenState
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
                 color: cardColor,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.04),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
+                borderRadius: BorderRadius.circular(AppTokens.radiusLg),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -231,8 +227,8 @@ class _NotificationSettingsScreenState
                                 height: 8,
                                 decoration: BoxDecoration(
                                   color: NotificationService.isAutoDetectEnabled
-                                      ? const Color(0xFF72C497)
-                                      : Colors.grey,
+                                      ? successColor
+                                      : mutedTextColor,
                                   shape: BoxShape.circle,
                                 ),
                               ),
@@ -243,7 +239,7 @@ class _NotificationSettingsScreenState
                                     : 'Tidak Aktif',
                                 style: TextStyle(
                                   color: NotificationService.isAutoDetectEnabled
-                                      ? const Color(0xFF72C497)
+                                      ? successColor
                                       : mutedTextColor,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
@@ -274,59 +270,69 @@ class _NotificationSettingsScreenState
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
                 color: cardColor,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(AppTokens.radiusLg),
                 border: Border.all(
-                  color: _hasNotificationAccess
-                      ? const Color(0xFF72C497).withValues(alpha: 0.3)
-                      : Colors.orange.withValues(alpha: 0.3),
+                  color: _isCheckingPermission
+                      ? mutedTextColor.withValues(alpha: 0.25)
+                      : (_hasNotificationAccess
+                          ? successColor.withValues(alpha: 0.35)
+                          : warningColor.withValues(alpha: 0.35)),
                   width: 1.2,
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.04),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Notification Access',
-                        style: TextStyle(
-                          color: textColor,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
+              child: _isCheckingPermission
+                  ? Row(
+                      children: [
+                        const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
                         ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: _hasNotificationAccess
-                              ? const Color(0xFF72C497).withValues(alpha: 0.15)
-                              : Colors.orange.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(20),
+                        const SizedBox(width: 12),
+                        Text(
+                          'Memeriksa izin Notification Access...',
+                          style: TextStyle(color: mutedTextColor, fontSize: 13),
                         ),
-                        child: Text(
-                          _hasNotificationAccess
-                              ? 'Terhubung'
-                              : 'Belum Terhubung',
-                          style: TextStyle(
-                            color: _hasNotificationAccess
-                                ? const Color(0xFF72C497)
-                                : Colors.orange,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Notification Access',
+                              style: TextStyle(
+                                color: textColor,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: _hasNotificationAccess
+                                    ? successColor.withValues(alpha: 0.14)
+                                    : warningColor.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(AppTokens.radiusSm),
+                              ),
+                              child: Text(
+                                _hasNotificationAccess
+                                    ? 'Terhubung'
+                                    : 'Belum Terhubung',
+                                style: TextStyle(
+                                  color: _hasNotificationAccess
+                                      ? successColor
+                                      : warningColor,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                    ],
-                  ),
                   const SizedBox(height: 8),
                   if (!_hasNotificationAccess) ...[
                     Text(
@@ -379,14 +385,7 @@ class _NotificationSettingsScreenState
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
               decoration: BoxDecoration(
                 color: cardColor,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.04),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
+                borderRadius: BorderRadius.circular(AppTokens.radiusLg),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -442,14 +441,7 @@ class _NotificationSettingsScreenState
             Container(
               decoration: BoxDecoration(
                 color: cardColor,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.04),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
+                borderRadius: BorderRadius.circular(AppTokens.radiusLg),
               ),
               child: Column(
                 children: [
@@ -571,7 +563,7 @@ class _NotificationSettingsScreenState
                     child: Text(
                       'Abaikan Semua',
                       style: TextStyle(
-                        color: const Color(0xFFE98585),
+                        color: dangerColor,
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                       ),
@@ -588,14 +580,7 @@ class _NotificationSettingsScreenState
                 padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
                 decoration: BoxDecoration(
                   color: cardColor,
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.04),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
+                  borderRadius: BorderRadius.circular(AppTokens.radiusLg),
                 ),
                 child: Column(
                   children: [
@@ -655,21 +640,14 @@ class _NotificationSettingsScreenState
   }) {
     final sourceColor = _getSourceColor(pending.source);
     final amountColor = pending.isIncome
-        ? const Color(0xFF72C497)
-        : const Color(0xFFE98585);
+        ? AppTokens.incomeColor(context)
+        : AppTokens.expenseColor(context);
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: cardColor,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(AppTokens.radiusLg),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -683,13 +661,13 @@ class _NotificationSettingsScreenState
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: sourceColor.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(8),
+                      color: sourceColor.withValues(alpha: isDark ? 0.25 : 0.14),
+                      borderRadius: BorderRadius.circular(AppTokens.radiusSm),
                     ),
                     child: Text(
                       pending.source,
                       style: TextStyle(
-                        color: sourceColor,
+                        color: textColor,
                         fontWeight: FontWeight.w800,
                         fontSize: 11,
                       ),

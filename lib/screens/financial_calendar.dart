@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../models/transaction_model.dart';
 import '../services/transaction_service.dart';
+import '../services/pocket_service.dart';
+import '../theme/app_tokens.dart';
+import '../widgets/transaction_action_sheets.dart';
+import 'add_transaction.dart';
 
 class FinancialCalendar extends StatefulWidget {
   const FinancialCalendar({super.key});
@@ -116,6 +120,18 @@ class _FinancialCalendarState extends State<FinancialCalendar> {
     });
   }
 
+  Future<void> _addTransactionForSelectedDate() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => AddTransaction(initialDate: selectedDate),
+      ),
+    );
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
   List<DateTime?> generateCalendarDays() {
     final firstDay = DateTime(
       selectedMonth.year,
@@ -152,12 +168,12 @@ class _FinancialCalendarState extends State<FinancialCalendar> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = isDark ? const Color(0xFF0F1522) : const Color(0xFFF4F1EA);
-    final cardColor = isDark ? const Color(0xFF182131) : Colors.white;
-    final textColor = isDark ? Colors.white : const Color(0xFF172033);
-    final mutedTextColor = isDark ? const Color(0xFFADB5C4) : Colors.grey.shade600;
-    final primaryBtnColor = isDark ? accentColor : const Color(0xFF172033);
+    final isDark = AppTokens.isDark(context);
+    final bgColor = AppTokens.pageBg(context);
+    final cardColor = AppTokens.cardBg(context);
+    final textColor = AppTokens.textPrimary(context);
+    final mutedTextColor = AppTokens.textMuted(context);
+    final primaryBtnColor = AppTokens.primaryBtnBg(context);
 
     final calendarDays = generateCalendarDays();
     final selectedTransactions = getTransactionsForDate(selectedDate);
@@ -177,12 +193,12 @@ class _FinancialCalendarState extends State<FinancialCalendar> {
               width: 38,
               height: 38,
               decoration: BoxDecoration(
-                color: const Color(0xFF172033),
-                borderRadius: BorderRadius.circular(11),
+                color: AppTokens.appBarBadgeBg(context),
+                borderRadius: BorderRadius.circular(AppTokens.radiusSm),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.calendar_month_rounded,
-                color: Colors.white,
+                color: AppTokens.appBarBadgeFg(context),
                 size: 20,
               ),
             ),
@@ -204,7 +220,7 @@ class _FinancialCalendarState extends State<FinancialCalendar> {
             20,
             8,
             20,
-            30,
+            100,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -244,6 +260,7 @@ class _FinancialCalendarState extends State<FinancialCalendar> {
                 child: Row(
                   children: [
                     IconButton(
+                      tooltip: 'Bulan sebelumnya',
                       onPressed: previousMonth,
                       icon: const Icon(
                         Icons.arrow_back_ios_new_rounded,
@@ -267,7 +284,7 @@ class _FinancialCalendarState extends State<FinancialCalendar> {
                           Text(
                             '${selectedMonth.year}',
                             style: const TextStyle(
-                              color: Colors.white60,
+                              color: AppTokens.textMutedOnNavy,
                               fontSize: 12,
                             ),
                           ),
@@ -275,6 +292,7 @@ class _FinancialCalendarState extends State<FinancialCalendar> {
                       ),
                     ),
                     IconButton(
+                      tooltip: 'Bulan berikutnya',
                       onPressed: nextMonth,
                       icon: const Icon(
                         Icons.arrow_forward_ios_rounded,
@@ -327,9 +345,9 @@ class _FinancialCalendarState extends State<FinancialCalendar> {
                       itemCount: calendarDays.length,
                       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: 7,
-                        mainAxisSpacing: 7,
-                        crossAxisSpacing: 5,
-                        childAspectRatio: 0.9,
+                        mainAxisSpacing: 6,
+                        crossAxisSpacing: 4,
+                        mainAxisExtent: 46,
                       ),
                       itemBuilder: (context, index) {
                         final date = calendarDays[index];
@@ -348,61 +366,70 @@ class _FinancialCalendarState extends State<FinancialCalendar> {
                             date.month == DateTime.now().month &&
                             date.day == DateTime.now().day;
 
-                        return GestureDetector(
-                          onTap: () {
-                            setState(() {
-                              selectedDate = date;
-                            });
-                          },
-                          child: AnimatedContainer(
-                            duration: const Duration(
-                              milliseconds: 180,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? primaryBtnColor
-                                  : isToday
-                                      ? (isDark
-                                          ? const Color(0xFF202A3A)
-                                          : const Color(0xFFFFF3D6))
-                                      : Colors.transparent,
-                              borderRadius: BorderRadius.circular(
-                                12,
-                              ),
-                            ),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text(
-                                  '${date.day}',
-                                  style: TextStyle(
-                                    fontWeight: isSelected
-                                        ? FontWeight.w800
-                                        : FontWeight.w600,
-                                    color: isSelected
-                                        ? (isDark ? const Color(0xFF172033) : Colors.white)
-                                        : textColor,
+                        return Semantics(
+                          button: true,
+                          selected: isSelected,
+                          label: '${date.day} ${monthName(date.month)} ${date.year}',
+                          child: Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(AppTokens.radiusSm),
+                              onTap: () {
+                                setState(() {
+                                  selectedDate = date;
+                                });
+                              },
+                              child: AnimatedContainer(
+                                duration: const Duration(
+                                  milliseconds: 180,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                      ? primaryBtnColor
+                                      : isToday
+                                          ? (isDark
+                                              ? const Color(0xFF202A3A)
+                                              : const Color(0xFFFFF3D6))
+                                          : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(
+                                    AppTokens.radiusSm,
                                   ),
                                 ),
-                                const SizedBox(
-                                  height: 5,
-                                ),
-                                if (hasData)
-                                  Container(
-                                    width: 5,
-                                    height: 5,
-                                    decoration: BoxDecoration(
-                                      color: isSelected
-                                          ? (isDark ? const Color(0xFF172033) : accentColor)
-                                          : (isDark ? accentColor : const Color(0xFF172033)),
-                                      shape: BoxShape.circle,
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      '${date.day}',
+                                      style: TextStyle(
+                                        fontWeight: isSelected
+                                            ? FontWeight.w800
+                                            : FontWeight.w600,
+                                        color: isSelected
+                                            ? (isDark ? const Color(0xFF172033) : Colors.white)
+                                            : textColor,
+                                      ),
                                     ),
-                                  )
-                                else
-                                  const SizedBox(
-                                    height: 5,
-                                  ),
-                              ],
+                                    const SizedBox(
+                                      height: 5,
+                                    ),
+                                    if (hasData)
+                                      Container(
+                                        width: 5,
+                                        height: 5,
+                                        decoration: BoxDecoration(
+                                          color: isSelected
+                                              ? (isDark ? const Color(0xFF172033) : accentColor)
+                                              : (isDark ? accentColor : const Color(0xFF172033)),
+                                          shape: BoxShape.circle,
+                                        ),
+                                      )
+                                    else
+                                      const SizedBox(
+                                        height: 5,
+                                      ),
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
                         );
@@ -418,27 +445,31 @@ class _FinancialCalendarState extends State<FinancialCalendar> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Dipilih',
-                        style: TextStyle(
-                          color: mutedTextColor,
-                          fontSize: 12,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Dipilih',
+                          style: TextStyle(
+                            color: mutedTextColor,
+                            fontSize: 12,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        '${selectedDate.day} ${monthName(selectedDate.month)} ${selectedDate.year}',
-                        style: TextStyle(
-                          color: textColor,
-                          fontSize: 19,
-                          fontWeight: FontWeight.w800,
+                        const SizedBox(height: 3),
+                        Text(
+                          '${selectedDate.day} ${monthName(selectedDate.month)} ${selectedDate.year}',
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: textColor,
+                            fontSize: 19,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
+                  const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
@@ -446,7 +477,7 @@ class _FinancialCalendarState extends State<FinancialCalendar> {
                     ),
                     decoration: BoxDecoration(
                       color: cardColor,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(AppTokens.radiusSm),
                     ),
                     child: Text(
                       '${selectedTransactions.length} transaksi',
@@ -469,7 +500,7 @@ class _FinancialCalendarState extends State<FinancialCalendar> {
                     child: _SummaryBox(
                       label: 'Masuk',
                       amount: formatRupiah(selectedIncome),
-                      color: const Color(0xFF2E8B57),
+                      color: AppTokens.incomeColor(context),
                       icon: Icons.south_west_rounded,
                     ),
                   ),
@@ -478,7 +509,7 @@ class _FinancialCalendarState extends State<FinancialCalendar> {
                     child: _SummaryBox(
                       label: 'Keluar',
                       amount: formatRupiah(selectedExpense),
-                      color: const Color(0xFFD35B5B),
+                      color: AppTokens.expenseColor(context),
                       icon: Icons.north_east_rounded,
                     ),
                   ),
@@ -487,9 +518,9 @@ class _FinancialCalendarState extends State<FinancialCalendar> {
                     child: _SummaryBox(
                       label: 'Selisih',
                       amount: formatRupiah(selectedBalance),
-                      color: isDark
-                          ? (selectedBalance >= 0 ? const Color(0xFF72C497) : const Color(0xFFE98585))
-                          : (selectedBalance >= 0 ? const Color(0xFF2E8B57) : const Color(0xFFD35B5B)),
+                      color: selectedBalance >= 0
+                          ? AppTokens.incomeColor(context)
+                          : AppTokens.expenseColor(context),
                       icon: Icons.swap_vert_rounded,
                     ),
                   ),
@@ -552,11 +583,49 @@ class _FinancialCalendarState extends State<FinancialCalendar> {
                     return _TransactionCard(
                       transaction: transaction,
                       formatRupiah: formatRupiah,
+                      onTap: () async {
+                        final changed = await showTransactionActionSheet(
+                          context,
+                          transaction,
+                        );
+                        if (changed && mounted) {
+                          setState(() {});
+                        }
+                      },
+                      onEdit: () async {
+                        final changed = await showEditTransactionSheet(
+                          context,
+                          transaction,
+                        );
+                        if (changed && mounted) {
+                          setState(() {});
+                        }
+                      },
+                      onDelete: () async {
+                        final changed = await showDeleteTransactionSheet(
+                          context,
+                          transaction,
+                        );
+                        if (changed && mounted) {
+                          setState(() {});
+                        }
+                      },
                     );
                   },
                 ),
             ],
           ),
+        ),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        tooltip: 'Tambah Transaksi pada Tanggal Ini',
+        onPressed: _addTransactionForSelectedDate,
+        backgroundColor: AppTokens.primaryBtnBg(context),
+        foregroundColor: AppTokens.primaryBtnFg(context),
+        icon: const Icon(Icons.add_rounded),
+        label: const Text(
+          'Tambah',
+          style: TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
     );
@@ -652,78 +721,133 @@ class _SummaryBox extends StatelessWidget {
 class _TransactionCard extends StatelessWidget {
   final TransactionModel transaction;
   final String Function(double) formatRupiah;
+  final VoidCallback onTap;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
 
   const _TransactionCard({
     required this.transaction,
     required this.formatRupiah,
+    required this.onTap,
+    required this.onEdit,
+    required this.onDelete,
   });
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = isDark ? const Color(0xFF182131) : Colors.white;
-    final textColor = isDark ? Colors.white : const Color(0xFF172033);
-    final mutedTextColor = isDark ? const Color(0xFFADB5C4) : Colors.grey.shade600;
+    final isDark = AppTokens.isDark(context);
+    final cardColor = AppTokens.cardBg(context);
+    final textColor = AppTokens.textPrimary(context);
+    final mutedTextColor = AppTokens.textMuted(context);
 
     final isIncome = transaction.isIncome;
-    final color = isIncome ? const Color(0xFF2E8B57) : const Color(0xFFD35B5B);
+    final color = isIncome
+        ? AppTokens.incomeColor(context)
+        : AppTokens.expenseColor(context);
+    final dangerColor = AppTokens.expenseColor(context);
 
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
         color: cardColor,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: isDark ? 0.20 : 0.09),
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: Icon(
-              isIncome ? Icons.south_west_rounded : Icons.north_east_rounded,
-              color: color,
-              size: 21,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+        borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+          onTap: onTap,
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(15),
+            child: Row(
               children: [
-                Text(
-                  transaction.title,
-                  style: TextStyle(
-                    color: textColor,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: isDark ? 0.20 : 0.10),
+                    borderRadius: BorderRadius.circular(AppTokens.radiusSm),
+                  ),
+                  child: Icon(
+                    isIncome
+                        ? Icons.south_west_rounded
+                        : Icons.north_east_rounded,
+                    color: color,
+                    size: 21,
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  transaction.category,
-                  style: TextStyle(
-                    color: mutedTextColor,
-                    fontSize: 11,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        transaction.title,
+                        style: TextStyle(
+                          color: textColor,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${transaction.category} • ${PocketService.getPocketById(transaction.pocketId).name}',
+                        style: TextStyle(
+                          color: mutedTextColor,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
                   ),
+                ),
+                Text(
+                  '${isIncome ? '+' : '-'} ${formatRupiah(transaction.amount)}',
+                  style: TextStyle(
+                    color: color,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13,
+                  ),
+                ),
+                PopupMenuButton<String>(
+                  tooltip: 'Aksi transaksi',
+                  color: cardColor,
+                  icon: Icon(
+                    Icons.more_vert_rounded,
+                    color: mutedTextColor,
+                  ),
+                  onSelected: (value) {
+                    if (value == 'edit') onEdit();
+                    if (value == 'delete') onDelete();
+                  },
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                      value: 'edit',
+                      child: Row(
+                        children: [
+                          Icon(Icons.edit_outlined, size: 19, color: textColor),
+                          const SizedBox(width: 10),
+                          Text('Edit', style: TextStyle(color: textColor)),
+                        ],
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.delete_outline,
+                            size: 19,
+                            color: dangerColor,
+                          ),
+                          const SizedBox(width: 10),
+                          Text('Hapus', style: TextStyle(color: textColor)),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
-          Text(
-            '${isIncome ? '+' : '-'} ${formatRupiah(transaction.amount)}',
-            style: TextStyle(
-              color: color,
-              fontWeight: FontWeight.w800,
-              fontSize: 13,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

@@ -4,9 +4,18 @@ import 'package:flutter/services.dart';
 import '../models/transaction_model.dart';
 import '../services/transaction_service.dart';
 import '../services/category_service.dart';
+import '../services/pocket_service.dart';
+import '../theme/app_tokens.dart';
 
 class AddTransaction extends StatefulWidget {
-  const AddTransaction({super.key});
+  final DateTime? initialDate;
+  final String? initialPocketId;
+
+  const AddTransaction({
+    super.key,
+    this.initialDate,
+    this.initialPocketId,
+  });
 
   @override
   State<AddTransaction> createState() => _AddTransactionState();
@@ -18,12 +27,22 @@ class _AddTransactionState extends State<AddTransaction> {
 
   bool isIncome = false;
   String selectedCategory = 'Makanan';
+  late String selectedPocketId;
 
   // ============================================================
   // TANGGAL TRANSAKSI
   // ============================================================
 
-  DateTime selectedDate = DateTime.now();
+  late DateTime selectedDate;
+
+  @override
+  void initState() {
+    super.initState();
+    selectedDate = widget.initialDate ?? DateTime.now();
+    selectedPocketId = PocketService.getPocketById(
+      widget.initialPocketId ?? PocketService.mainPocketId,
+    ).id;
+  }
 
   List<Map<String, dynamic>> get categories => CategoryService.categories;
 
@@ -140,179 +159,18 @@ class _AddTransactionState extends State<AddTransaction> {
   // ============================================================
 
   Future<void> showAddCategoryDialog() async {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = isDark ? const Color(0xFF182131) : Colors.white;
-    final inputBgColor = isDark ? const Color(0xFF202A3A) : Colors.grey.shade100;
-    final textColor = isDark ? Colors.white : const Color(0xFF172033);
-    final mutedTextColor = isDark ? const Color(0xFFADB5C4) : Colors.grey.shade600;
-    final iconColor = isDark ? const Color(0xFFE8B85C) : const Color(0xFF172033);
-    final accentColor = const Color(0xFFE8B85C);
-    final primaryBtnColor = isDark ? accentColor : const Color(0xFF172033);
-    final primaryBtnTextColor = isDark ? const Color(0xFF172033) : Colors.white;
-
-    final categoryController = TextEditingController();
-    String selectedIconKey = 'category';
-    final iconOptions = CategoryService.iconOptions;
-
     final result = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              backgroundColor: cardColor,
-              title: Text(
-                'Tambah Kategori',
-                style: TextStyle(
-                  color: textColor,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              content: SizedBox(
-                width: 420,
-                height: 430,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    TextField(
-                      controller: categoryController,
-                      textCapitalization: TextCapitalization.words,
-                      style: TextStyle(color: textColor),
-                      decoration: InputDecoration(
-                        labelText: 'Nama Kategori',
-                        labelStyle: TextStyle(color: mutedTextColor),
-                        hintText: 'Contoh: Investasi',
-                        hintStyle: TextStyle(color: mutedTextColor),
-                        prefixIcon: Icon(
-                          Icons.category_outlined,
-                          color: iconColor,
-                        ),
-                        filled: true,
-                        fillColor: inputBgColor,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: BorderSide.none,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    Text(
-                      'Pilih Icon',
-                      style: TextStyle(
-                        color: textColor,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Expanded(
-                      child: GridView.builder(
-                        itemCount: iconOptions.length,
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 4,
-                          crossAxisSpacing: 10,
-                          mainAxisSpacing: 10,
-                        ),
-                        itemBuilder: (context, index) {
-                          final key = iconOptions.keys.elementAt(index);
-                          final icon = iconOptions[key]!;
-                          final selected = selectedIconKey == key;
-
-                          return InkWell(
-                            borderRadius: BorderRadius.circular(14),
-                            onTap: () {
-                              setDialogState(() {
-                                selectedIconKey = key;
-                              });
-                            },
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: selected
-                                    ? accentColor.withValues(alpha: 0.20)
-                                    : inputBgColor,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: selected ? accentColor : Colors.transparent,
-                                  width: 2,
-                                ),
-                              ),
-                              child: Icon(
-                                icon,
-                                color: selected ? accentColor : mutedTextColor,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () {
-                    Navigator.pop(dialogContext, false);
-                  },
-                  child: Text(
-                    'Batal',
-                    style: TextStyle(color: mutedTextColor),
-                  ),
-                ),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: primaryBtnColor,
-                    foregroundColor: primaryBtnTextColor,
-                  ),
-                  onPressed: () async {
-                    final name = categoryController.text.trim();
-
-                    if (name.isEmpty) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Nama kategori belum diisi.'),
-                        ),
-                      );
-                      return;
-                    }
-
-                    final success = await CategoryService.addCategory(
-                      name,
-                      iconKey: selectedIconKey,
-                    );
-
-                    if (!success) {
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Kategori sudah ada.'),
-                        ),
-                      );
-                      return;
-                    }
-
-                    if (!context.mounted) return;
-                    Navigator.pop(dialogContext, true);
-                  },
-                  child: const Text('Simpan'),
-                ),
-              ],
-            );
-          },
-        );
-      },
+      builder: (dialogContext) => const _AddCategoryDialog(),
     );
 
-    categoryController.dispose();
-
-    if (result == true) {
-      setState(() {});
-
-      final customCategories = CategoryService.customCategories;
-
-      if (customCategories.isNotEmpty) {
-        setState(() {
+    if (result == true && mounted) {
+      setState(() {
+        final customCategories = CategoryService.customCategories;
+        if (customCategories.isNotEmpty) {
           selectedCategory = customCategories.last['name'].toString();
-        });
-      }
+        }
+      });
     }
   }
 
@@ -452,6 +310,7 @@ class _AddTransactionState extends State<AddTransaction> {
       amount: amount,
       isIncome: isIncome,
       date: selectedDate,
+      pocketId: selectedPocketId,
     );
 
     await TransactionService.addTransaction(transaction);
@@ -548,25 +407,27 @@ class _AddTransactionState extends State<AddTransaction> {
               Row(
                 children: [
                   Expanded(
-                    child: GestureDetector(
+                    child: _typeButton(
+                      title: 'Pemasukan',
+                      icon: Icons.south_west_rounded,
+                      selected: isIncome,
+                      color: AppTokens.incomeColor(context),
                       onTap: () {
                         setState(() {
                           isIncome = true;
                         });
                       },
-                      child: _typeButton(
-                        title: 'Pemasukan',
-                        icon: Icons.south_west_rounded,
-                        selected: isIncome,
-                        color: const Color(0xFF2E8B57),
-                      ),
                     ),
                   ),
 
                   const SizedBox(width: 10),
 
                   Expanded(
-                    child: GestureDetector(
+                    child: _typeButton(
+                      title: 'Pengeluaran',
+                      icon: Icons.north_east_rounded,
+                      selected: !isIncome,
+                      color: AppTokens.expenseColor(context),
                       onTap: () {
                         setState(() {
                           isIncome = false;
@@ -576,12 +437,6 @@ class _AddTransactionState extends State<AddTransaction> {
                           }
                         });
                       },
-                      child: _typeButton(
-                        title: 'Pengeluaran',
-                        icon: Icons.north_east_rounded,
-                        selected: !isIncome,
-                        color: const Color(0xFFD35B5B),
-                      ),
                     ),
                   ),
                 ],
@@ -700,45 +555,131 @@ class _AddTransactionState extends State<AddTransaction> {
               const SizedBox(height: 18),
 
               // ==================================================
+              // KANTONG SUMBER / TUJUAN
+              // ==================================================
+
+              Text(
+                isIncome ? 'Masuk ke kantong' : 'Sumber kantong',
+                style: TextStyle(
+                  color: textColor,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+
+              const SizedBox(height: 8),
+
+              Container(
+                decoration: BoxDecoration(
+                  color: cardColor,
+                  borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+                ),
+                child: DropdownButtonFormField<String>(
+                  initialValue: PocketService.pockets.any(
+                    (p) => p.id == selectedPocketId,
+                  )
+                      ? selectedPocketId
+                      : PocketService.mainPocketId,
+                  dropdownColor: cardColor,
+                  iconEnabledColor: textColor,
+                  decoration: InputDecoration(
+                    prefixIcon: Icon(
+                      Icons.account_balance_wallet_outlined,
+                      color: iconColor,
+                    ),
+                    border: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 15,
+                      vertical: 15,
+                    ),
+                  ),
+                  items: PocketService.pockets.map((pocket) {
+                    return DropdownMenuItem<String>(
+                      value: pocket.id,
+                      child: Row(
+                        children: [
+                          Icon(
+                            PocketService.getIcon(pocket.iconKey),
+                            size: 18,
+                            color: iconColor,
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            pocket.name,
+                            style: TextStyle(color: textColor),
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                  onChanged: (value) {
+                    if (value == null) return;
+                    setState(() {
+                      selectedPocketId = value;
+                    });
+                  },
+                ),
+              ),
+
+              const SizedBox(height: 18),
+
+              // ==================================================
               // KATEGORI
               // ==================================================
 
               if (!isIncome) ...[
-                Text(
-                  'Kategori',
-                  style: TextStyle(
-                    color: textColor,
-                    fontWeight: FontWeight.w700,
-                  ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Kategori',
+                      style: TextStyle(
+                        color: textColor,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: showAddCategoryDialog,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 44),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
+                      icon: Icon(
+                        Icons.add_rounded,
+                        size: 16,
+                        color: iconColor,
+                      ),
+                      label: Text(
+                        'Tambah Kategori',
+                        style: TextStyle(
+                          color: iconColor,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
 
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
 
                 Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
                   decoration: BoxDecoration(
                     color: cardColor,
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: DropdownButtonFormField<String>(
-                    initialValue: selectedCategory,
-                    dropdownColor: cardColor,
-                    iconEnabledColor: textColor,
-                    decoration: InputDecoration(
-                      prefixIcon: Icon(
-                        Icons.category_outlined,
-                        color: iconColor,
-                      ),
-                      border: InputBorder.none,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 15,
-                        vertical: 15,
-                      ),
-                    ),
-                    items: [
-                      ...categories.map(
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      value: categories.any((c) => c['name'] == selectedCategory)
+                          ? selectedCategory
+                          : categories.first['name'].toString(),
+                      isExpanded: true,
+                      dropdownColor: cardColor,
+                      iconEnabledColor: textColor,
+                      items: categories.map(
                         (category) {
                           return DropdownMenuItem<String>(
-                            value: category['name'],
+                            value: category['name'].toString(),
                             child: Row(
                               children: [
                                 Icon(
@@ -748,58 +689,74 @@ class _AddTransactionState extends State<AddTransaction> {
                                 ),
                                 const SizedBox(width: 10),
                                 Text(
-                                  category['name'],
+                                  category['name'].toString(),
                                   style: TextStyle(color: textColor),
                                 ),
                               ],
                             ),
                           );
                         },
-                      ),
-                      DropdownMenuItem<String>(
-                        value: '__add_category__',
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.add_circle_outline,
-                              color: iconColor,
-                            ),
-                            const SizedBox(width: 10),
-                            Text(
-                              'Tambah Kategori',
-                              style: TextStyle(color: textColor),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                    onChanged: (value) {
-                      if (value == '__add_category__') {
-                        showAddCategoryDialog();
-                        return;
-                      }
-
-                      if (value == null) {
-                        return;
-                      }
-
-                      setState(() {
-                        selectedCategory = value;
-                      });
-                    },
+                      ).toList(),
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setState(() {
+                          selectedCategory = value;
+                        });
+                      },
+                    ),
                   ),
                 ),
 
                 const SizedBox(height: 8),
 
-                if (CategoryService.customCategories.isNotEmpty)
+                if (CategoryService.customCategories.isNotEmpty) ...[
+                  const SizedBox(height: 10),
                   Text(
-                    'Tekan lama kategori custom untuk menghapusnya.',
+                    'Kategori custom (tekan ikon silang untuk menghapus):',
                     style: TextStyle(
-                      color: mutedTextColor,
-                      fontSize: 11,
+                      color: AppTokens.textMuted(context),
+                      fontSize: 12,
                     ),
                   ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: CategoryService.customCategories.map((cat) {
+                      final name = cat['name'].toString();
+                      final isSelected = selectedCategory == name;
+                      return InputChip(
+                        label: Text(
+                          name,
+                          style: TextStyle(
+                            color: isSelected
+                                ? AppTokens.primaryBtnFg(context)
+                                : textColor,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        selected: isSelected,
+                        selectedColor: AppTokens.primaryBtnBg(context),
+                        backgroundColor: cardColor,
+                        deleteIcon: Icon(
+                          Icons.close_rounded,
+                          size: 16,
+                          color: isSelected
+                              ? AppTokens.primaryBtnFg(context)
+                              : AppTokens.textMuted(context),
+                        ),
+                        deleteButtonTooltipMessage: 'Hapus kategori $name',
+                        onPressed: () {
+                          setState(() {
+                            selectedCategory = name;
+                          });
+                        },
+                        onDeleted: () => deleteCustomCategory(name),
+                      );
+                    }).toList(),
+                  ),
+                ],
               ],
 
               const SizedBox(height: 30),
@@ -848,43 +805,57 @@ class _AddTransactionState extends State<AddTransaction> {
     required IconData icon,
     required bool selected,
     required Color color,
+    required VoidCallback onTap,
   }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = isDark ? const Color(0xFF182131) : Colors.white;
-    final mutedTextColor = isDark ? const Color(0xFFADB5C4) : Colors.grey.shade700;
+    final isDark = AppTokens.isDark(context);
+    final cardColor = AppTokens.cardBg(context);
+    final mutedTextColor = AppTokens.textMuted(context);
 
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 180),
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      decoration: BoxDecoration(
-        color: selected
-            ? color.withValues(alpha: isDark ? 0.20 : 0.10)
-            : cardColor,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: selected
-              ? color.withValues(alpha: isDark ? 0.50 : 0.25)
-              : (isDark ? Colors.white10 : Colors.transparent),
-        ),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            icon,
-            size: 18,
-            color: selected ? color : mutedTextColor,
-          ),
-          const SizedBox(width: 7),
-          Text(
-            title,
-            style: TextStyle(
-              color: selected ? color : mutedTextColor,
-              fontWeight: FontWeight.w700,
-              fontSize: 12,
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: title,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            decoration: BoxDecoration(
+              color: selected
+                  ? color.withValues(alpha: isDark ? 0.20 : 0.10)
+                  : cardColor,
+              borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+              border: Border.all(
+                color: selected
+                    ? color.withValues(alpha: isDark ? 0.50 : 0.25)
+                    : (isDark ? Colors.white10 : Colors.transparent),
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 18,
+                  color: selected ? color : mutedTextColor,
+                ),
+                const SizedBox(width: 7),
+                Text(
+                  title,
+                  style: TextStyle(
+                    color: selected ? color : mutedTextColor,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -927,6 +898,180 @@ class _RupiahInputFormatter extends TextInputFormatter {
       selection: TextSelection.collapsed(
         offset: formatted.length,
       ),
+    );
+  }
+}
+
+class _AddCategoryDialog extends StatefulWidget {
+  const _AddCategoryDialog();
+
+  @override
+  State<_AddCategoryDialog> createState() => _AddCategoryDialogState();
+}
+
+class _AddCategoryDialogState extends State<_AddCategoryDialog> {
+  final TextEditingController _categoryController = TextEditingController();
+  String _selectedIconKey = 'category';
+
+  @override
+  void dispose() {
+    _categoryController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardColor = AppTokens.cardBg(context);
+    final inputBgColor = isDark ? AppTokens.darkInput : Colors.grey.shade100;
+    final textColor = AppTokens.textPrimary(context);
+    final mutedTextColor = AppTokens.textMuted(context);
+    final iconColor = AppTokens.accentOrNavy(context);
+    final primaryBtnColor = AppTokens.primaryBtnBg(context);
+    final primaryBtnTextColor = AppTokens.primaryBtnFg(context);
+    final iconOptions = CategoryService.iconOptions;
+
+    return AlertDialog(
+      backgroundColor: cardColor,
+      title: Text(
+        'Tambah Kategori',
+        style: TextStyle(
+          color: textColor,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+      content: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: 420,
+          maxHeight: MediaQuery.of(context).size.height * 0.55,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: _categoryController,
+                textCapitalization: TextCapitalization.words,
+                style: TextStyle(color: textColor),
+                decoration: InputDecoration(
+                  labelText: 'Nama Kategori',
+                  labelStyle: TextStyle(color: mutedTextColor),
+                  hintText: 'Contoh: Investasi',
+                  hintStyle: TextStyle(color: mutedTextColor),
+                  prefixIcon: Icon(
+                    Icons.category_outlined,
+                    color: iconColor,
+                  ),
+                  filled: true,
+                  fillColor: inputBgColor,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Text(
+                'Pilih Icon',
+                style: TextStyle(
+                  color: textColor,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: iconOptions.entries.map((entry) {
+                  final key = entry.key;
+                  final icon = entry.value;
+                  final selected = _selectedIconKey == key;
+
+                  return Semantics(
+                    button: true,
+                    selected: selected,
+                    label: 'Ikon $key',
+                    child: Tooltip(
+                      message: key,
+                      child: InkWell(
+                        borderRadius:
+                            BorderRadius.circular(AppTokens.radiusMd),
+                        onTap: () {
+                          setState(() {
+                            _selectedIconKey = key;
+                          });
+                        },
+                        child: Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? AppTokens.gold.withValues(alpha: 0.20)
+                                : inputBgColor,
+                            borderRadius:
+                                BorderRadius.circular(AppTokens.radiusMd),
+                            border: Border.all(
+                              color: selected
+                                  ? AppTokens.gold
+                                  : Colors.transparent,
+                              width: 2,
+                            ),
+                          ),
+                          child: Icon(
+                            icon,
+                            color: selected ? AppTokens.gold : mutedTextColor,
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(
+            'Batal',
+            style: TextStyle(color: mutedTextColor),
+          ),
+        ),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: primaryBtnColor,
+            foregroundColor: primaryBtnTextColor,
+          ),
+          onPressed: () async {
+            final name = _categoryController.text.trim();
+            if (name.isEmpty) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Nama kategori belum diisi.')),
+              );
+              return;
+            }
+
+            final success = await CategoryService.addCategory(
+              name,
+              iconKey: _selectedIconKey,
+            );
+            if (!success) {
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Kategori sudah ada.')),
+              );
+              return;
+            }
+
+            if (!context.mounted) return;
+            Navigator.pop(context, true);
+          },
+          child: const Text('Simpan'),
+        ),
+      ],
     );
   }
 }

@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'screens/dashboard.dart';
+import 'screens/splash_screen.dart';
 import 'services/transaction_service.dart';
 import 'services/budget_service.dart';
 import 'services/category_service.dart';
 import 'services/notification_service.dart';
+import 'services/pocket_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -14,6 +16,7 @@ Future<void> main() async {
   await TransactionService.loadTransactions();
   await BudgetService.loadBudgets();
   await CategoryService.loadCategories();
+  await PocketService.loadPockets();
   await NotificationService.initialize();
 
   final prefs = await SharedPreferences.getInstance();
@@ -86,9 +89,11 @@ class _MyFinanceAppState extends State<MyFinanceApp> {
           surface: const Color(0xFF182131),
         ),
       ),
-      home: Dashboard(
-        onToggleTheme: toggleTheme,
-        isDarkMode: isDarkMode,
+      home: SplashTransitionGate(
+        child: Dashboard(
+          onToggleTheme: toggleTheme,
+          isDarkMode: isDarkMode,
+        ),
       ),
     );
   }

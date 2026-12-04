@@ -5,9 +5,13 @@ import 'package:fl_chart/fl_chart.dart';
 import '../models/transaction_model.dart';
 import '../services/transaction_service.dart';
 import '../services/budget_service.dart';
+import '../services/pocket_service.dart';
+import '../theme/app_tokens.dart';
+import '../widgets/transaction_action_sheets.dart';
 import '../widgets/transaction_item.dart';
 
 import 'add_transaction.dart';
+import 'pockets_screen.dart';
 import 'savings_goal.dart';
 import 'financial_calendar.dart';
 import 'transaction_history.dart';
@@ -611,6 +615,30 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     return highest * 1.2;
   }
 
+  bool get hasChartData {
+    final now = DateTime.now();
+    for (int i = 5; i >= 0; i--) {
+      final date = DateTime(now.year, now.month - i, 1);
+      if (getMonthlyIncome(date.year, date.month) > 0 ||
+          getMonthlyExpense(date.year, date.month) > 0) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  String _formatCompactAxis(double value) {
+    if (value <= 0) return '0';
+    if (value >= 1000000) {
+      final jt = value / 1000000;
+      return '${jt.toStringAsFixed(jt >= 10 || jt % 1 == 0 ? 0 : 1)}jt';
+    }
+    if (value >= 1000) {
+      return '${(value / 1000).round()}rb';
+    }
+    return value.toInt().toString();
+  }
+
   // ============================================================
   // NAVIGASI
   // ============================================================
@@ -654,6 +682,19 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> openPockets() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const PocketsScreen(),
+      ),
+    );
+
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
   Future<void> openFinancialCalendar() async {
     await Navigator.push(
       context,
@@ -686,14 +727,15 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final bool isDark = AppTokens.isDark(context);
 
-    final Color pageBackground = isDark ? const Color(0xFF0F1522) : const Color(0xFFF4F1EA);
-    final Color cardColor = isDark ? const Color(0xFF182131) : Colors.white;
-    final Color textColor = isDark ? Colors.white : const Color(0xFF172033);
-    final Color mutedTextColor = isDark ? const Color(0xFFADB5C4) : Colors.grey.shade600;
-    final Color primaryBtnColor = isDark ? accentColor : primaryColor;
-    final Color primaryBtnTextColor = isDark ? const Color(0xFF172033) : Colors.white;
+    final Color pageBackground = AppTokens.pageBg(context);
+    final Color cardColor = AppTokens.cardBg(context);
+    final Color textColor = AppTokens.textPrimary(context);
+    final Color mutedTextColor = AppTokens.textMuted(context);
+    final Color primaryBtnColor = AppTokens.primaryBtnBg(context);
+    final Color primaryBtnTextColor = AppTokens.primaryBtnFg(context);
+    final Color dangerColor = AppTokens.expenseColor(context);
 
     final double budgetProgress = monthlyBudget > 0
         ? (budgetPeriodExpense / monthlyBudget).clamp(0.0, 1.0).toDouble()
@@ -730,12 +772,12 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
               width: 38,
               height: 38,
               decoration: BoxDecoration(
-                color: primaryColor,
-                borderRadius: BorderRadius.circular(11),
+                color: AppTokens.appBarBadgeBg(context),
+                borderRadius: BorderRadius.circular(AppTokens.radiusSm),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.account_balance_wallet_rounded,
-                color: Colors.white,
+                color: AppTokens.appBarBadgeFg(context),
                 size: 20,
               ),
             ),
@@ -753,6 +795,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
         actions: [
           if (widget.onToggleTheme != null)
             IconButton(
+              tooltip: widget.isDarkMode ? 'Mode Terang' : 'Mode Gelap',
               onPressed: widget.onToggleTheme,
               icon: Icon(
                 widget.isDarkMode
@@ -826,13 +869,19 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
       // ========================================================
 
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            20,
-            8,
-            20,
-            100,
-          ),
+        child: RefreshIndicator(
+          onRefresh: () async {
+            await NotificationService.syncFromNative();
+            if (mounted) setState(() {});
+          },
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(
+              20,
+              8,
+              20,
+              100,
+            ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -841,7 +890,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
               // ==================================================
 
               Text(
-                'Halo, Bro 👋',
+                'Halo, Bro',
                 style: TextStyle(
                   color: textColor,
                   fontSize: 28,
@@ -881,7 +930,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                         const Text(
                           'TOTAL SALDO',
                           style: TextStyle(
-                            color: Colors.white54,
+                            color: AppTokens.textMutedOnNavy,
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 1.2,
@@ -891,7 +940,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
                             color: Colors.white.withValues(alpha: 0.08),
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(AppTokens.radiusSm),
                           ),
                           child: const Icon(
                             Icons.account_balance_wallet_outlined,
@@ -1062,44 +1111,66 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
 
               const SizedBox(height: 8),
 
-              Row(
-                children: [
-                  Expanded(
-                    child: _QuickAction(
-                      title: 'Tambah',
-                      icon: Icons.add_rounded,
-                      color: isDark ? accentColor : primaryColor,
-                      onTap: addNewTransaction,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _QuickAction(
-                      title: 'Statistik',
-                      icon: Icons.analytics_outlined,
-                      color: const Color(0xFF7A5AF8),
-                      onTap: openStatistics,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _QuickAction(
-                      title: 'Kalender',
-                      icon: Icons.calendar_month_rounded,
-                      color: const Color(0xFFB17A2B),
-                      onTap: openFinancialCalendar,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _QuickAction(
-                      title: 'Tabungan',
-                      icon: Icons.savings_outlined,
-                      color: const Color(0xFF2E8B57),
-                      onTap: openSavingsGoal,
-                    ),
-                  ),
-                ],
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final columns = constraints.maxWidth >= 420 ? 5 : 3;
+                  const spacing = 8.0;
+                  final itemWidth =
+                      (constraints.maxWidth - spacing * (columns - 1)) /
+                          columns;
+
+                  return Wrap(
+                    spacing: spacing,
+                    runSpacing: spacing,
+                    children: [
+                      SizedBox(
+                        width: itemWidth,
+                        child: _QuickAction(
+                          title: 'Tambah',
+                          icon: Icons.add_rounded,
+                          color: isDark ? accentColor : primaryColor,
+                          onTap: addNewTransaction,
+                        ),
+                      ),
+                      SizedBox(
+                        width: itemWidth,
+                        child: _QuickAction(
+                          title: 'Kantong',
+                          icon: Icons.account_balance_wallet_outlined,
+                          color: AppTokens.accentOrNavy(context),
+                          onTap: openPockets,
+                        ),
+                      ),
+                      SizedBox(
+                        width: itemWidth,
+                        child: _QuickAction(
+                          title: 'Statistik',
+                          icon: Icons.analytics_outlined,
+                          color: AppTokens.accentOrNavy(context),
+                          onTap: openStatistics,
+                        ),
+                      ),
+                      SizedBox(
+                        width: itemWidth,
+                        child: _QuickAction(
+                          title: 'Kalender',
+                          icon: Icons.calendar_month_rounded,
+                          color: AppTokens.warningColor(context),
+                          onTap: openFinancialCalendar,
+                        ),
+                      ),
+                      SizedBox(
+                        width: itemWidth,
+                        child: _QuickAction(
+                          title: 'Tabungan',
+                          icon: Icons.savings_outlined,
+                          color: AppTokens.incomeColor(context),
+                          onTap: openSavingsGoal,
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
 
               const SizedBox(height: 28),
@@ -1135,7 +1206,8 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                       ),
                     ),
                     style: TextButton.styleFrom(
-                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(48, 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
                     ),
                   ),
                 ],
@@ -1199,17 +1271,18 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                                   : '${(budgetProgress * 100).toInt()}%',
                               style: TextStyle(
                                 color: budgetExceeded
-                                    ? Colors.red
+                                    ? dangerColor
                                     : (isDark ? accentColor : primaryColor),
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
                             if (budgetExceeded)
-                              const Text(
+                              Text(
                                 'Budget terlampaui',
                                 style: TextStyle(
-                                  color: Colors.red,
-                                  fontSize: 9,
+                                  color: dangerColor,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                           ],
@@ -1233,13 +1306,13 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                     const SizedBox(height: 15),
 
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(AppTokens.radiusSm),
                       child: LinearProgressIndicator(
                         value: budgetProgress,
                         minHeight: 9,
                         backgroundColor: isDark ? const Color(0xFF202A3A) : const Color(0xFFEDEDED),
                         color: budgetExceeded
-                            ? Colors.red
+                            ? dangerColor
                             : (isDark ? accentColor : primaryColor),
                       ),
                     ),
@@ -1248,21 +1321,29 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          'Terpakai ${formatRupiah(budgetPeriodExpense)}',
-                          style: TextStyle(
-                            color: mutedTextColor,
-                            fontSize: 11,
+                        Expanded(
+                          child: Text(
+                            'Terpakai ${formatRupiah(budgetPeriodExpense)}',
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: mutedTextColor,
+                              fontSize: 11,
+                            ),
                           ),
                         ),
-                        Text(
-                          budgetExceeded
-                              ? 'Lebih ${formatRupiah(overBudgetAmount)}'
-                              : 'Sisa ${formatRupiah(budgetRemaining)}',
-                          style: TextStyle(
-                            color: budgetExceeded ? Colors.red : mutedTextColor,
-                            fontSize: 11,
-                            fontWeight: budgetExceeded ? FontWeight.w700 : FontWeight.normal,
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            budgetExceeded
+                                ? 'Lebih ${formatRupiah(overBudgetAmount)}'
+                                : 'Sisa ${formatRupiah(budgetRemaining)}',
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.right,
+                            style: TextStyle(
+                              color: budgetExceeded ? dangerColor : mutedTextColor,
+                              fontSize: 11,
+                              fontWeight: budgetExceeded ? FontWeight.w700 : FontWeight.normal,
+                            ),
                           ),
                         ),
                       ],
@@ -1274,14 +1355,14 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                         width: double.infinity,
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: Colors.red.withValues(alpha: isDark ? 0.15 : 0.06),
-                          borderRadius: BorderRadius.circular(10),
+                          color: dangerColor.withValues(alpha: isDark ? 0.15 : 0.08),
+                          borderRadius: BorderRadius.circular(AppTokens.radiusSm),
                         ),
                         child: Row(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.warning_amber_rounded,
-                              color: Colors.red,
+                              color: dangerColor,
                               size: 18,
                             ),
                             const SizedBox(width: 8),
@@ -1289,7 +1370,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                               child: Text(
                                 'Pengeluaran sudah melewati budget periode ini.',
                                 style: TextStyle(
-                                  color: isDark ? const Color(0xFFE98585) : Colors.red.shade700,
+                                  color: dangerColor,
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -1332,7 +1413,46 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
 
               const SizedBox(height: 10),
 
-              Container(
+              if (!hasChartData)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 32,
+                    horizontal: 20,
+                  ),
+                  decoration: BoxDecoration(
+                    color: cardColor,
+                    borderRadius: BorderRadius.circular(AppTokens.radiusLg),
+                  ),
+                  child: Column(
+                    children: [
+                      Icon(
+                        Icons.bar_chart_rounded,
+                        size: 38,
+                        color: mutedTextColor,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Belum ada data grafik',
+                        style: TextStyle(
+                          color: textColor,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Catat pemasukan atau pengeluaran untuk melihat tren 6 bulan.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: mutedTextColor,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                Container(
                 height: 285,
                 width: double.infinity,
                 padding: const EdgeInsets.fromLTRB(12, 20, 20, 10),
@@ -1383,7 +1503,23 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                           titlesData: FlTitlesData(
                             topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
                             rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                            leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                            leftTitles: AxisTitles(
+                              sideTitles: SideTitles(
+                                showTitles: true,
+                                reservedSize: 38,
+                                interval: chartMaxY / 2,
+                                getTitlesWidget: (value, meta) {
+                                  return Text(
+                                    _formatCompactAxis(value),
+                                    style: TextStyle(
+                                      color: mutedTextColor,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
                             bottomTitles: AxisTitles(
                               sideTitles: SideTitles(
                                 showTitles: true,
@@ -1455,12 +1591,16 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                     ),
                   ),
                   if (transactions.isNotEmpty)
-                    GestureDetector(
-                      onTap: openTransactionHistory,
+                    TextButton(
+                      onPressed: openTransactionHistory,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 44),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
                       child: Text(
                         'Lihat semua',
                         style: TextStyle(
-                          color: isDark ? accentColor : Colors.grey.shade700,
+                          color: isDark ? accentColor : AppTokens.textMuted(context),
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),
@@ -1508,18 +1648,25 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
               else
                 ...transactions.take(4).map(
                   (TransactionModel transaction) {
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: TransactionItem(
-                        icon: transaction.isIncome
-                            ? Icons.south_west_rounded
-                            : Icons.north_east_rounded,
-                        title: transaction.title,
-                        category: transaction.category,
-                        amount:
-                            '${transaction.isIncome ? '+' : '-'} ${formatRupiah(transaction.amount)}',
-                        isIncome: transaction.isIncome,
-                      ),
+                    return TransactionItem(
+                      icon: transaction.isIncome
+                          ? Icons.south_west_rounded
+                          : Icons.north_east_rounded,
+                      title: transaction.title,
+                      category:
+                          '${transaction.category} • ${PocketService.getPocketById(transaction.pocketId).name}',
+                      amount:
+                          '${transaction.isIncome ? '+' : '-'} ${formatRupiah(transaction.amount)}',
+                      isIncome: transaction.isIncome,
+                      onTap: () async {
+                        final changed = await showTransactionActionSheet(
+                          context,
+                          transaction,
+                        );
+                        if (changed && mounted) {
+                          setState(() {});
+                        }
+                      },
                     );
                   },
                 ),
@@ -1527,12 +1674,14 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
           ),
         ),
       ),
+      ),
 
       // ========================================================
       // FLOATING ACTION BUTTON
       // ========================================================
 
       floatingActionButton: FloatingActionButton.extended(
+        tooltip: 'Tambah Transaksi',
         onPressed: addNewTransaction,
         backgroundColor: primaryBtnColor,
         foregroundColor: primaryBtnTextColor,
@@ -1613,7 +1762,7 @@ class _BalanceInfo extends StatelessWidget {
         Text(
           label,
           style: const TextStyle(
-            color: Colors.white54,
+            color: AppTokens.textMutedOnNavy,
             fontSize: 11,
           ),
         ),
@@ -1651,43 +1800,48 @@ class _QuickAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = isDark ? const Color(0xFF182131) : Colors.white;
-    final textColor = isDark ? Colors.white : const Color(0xFF172033);
+    final isDark = AppTokens.isDark(context);
+    final cardColor = AppTokens.cardBg(context);
+    final textColor = AppTokens.textPrimary(context);
 
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 15),
-        decoration: BoxDecoration(
-          color: cardColor,
-          borderRadius: BorderRadius.circular(17),
-        ),
-        child: Column(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: isDark ? 0.20 : 0.08),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                icon,
-                color: color,
-                size: 20,
-              ),
+    return Semantics(
+      button: true,
+      label: title,
+      child: Material(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            child: Column(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: isDark ? 0.20 : 0.10),
+                    borderRadius: BorderRadius.circular(AppTokens.radiusSm),
+                  ),
+                  child: Icon(
+                    icon,
+                    color: color,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  title,
+                  style: TextStyle(
+                    color: textColor,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 8),
-            Text(
-              title,
-              style: TextStyle(
-                color: textColor,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

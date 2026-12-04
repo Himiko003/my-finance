@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../theme/app_tokens.dart';
+
 class SavingsGoal extends StatefulWidget {
   const SavingsGoal({super.key});
 
@@ -17,6 +19,8 @@ class _SavingsGoalState extends State<SavingsGoal> {
   final Color accentColor = const Color(0xFFE8B85C);
 
   List<Map<String, dynamic>> goals = [];
+  bool _isLoading = true;
+  String? _errorMessage;
 
   @override
   void initState() {
@@ -63,19 +67,27 @@ class _SavingsGoalState extends State<SavingsGoal> {
   }
 
   Future<void> loadGoals() async {
-    final prefs = await SharedPreferences.getInstance();
-    final data = prefs.getString(_storageKey);
-
-    if (data == null || data.isEmpty) {
-      if (mounted) {
-        setState(() {
-          goals = [];
-        });
-      }
-      return;
+    if (mounted) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
     }
 
     try {
+      final prefs = await SharedPreferences.getInstance();
+      final data = prefs.getString(_storageKey);
+
+      if (data == null || data.isEmpty) {
+        if (mounted) {
+          setState(() {
+            goals = [];
+            _isLoading = false;
+          });
+        }
+        return;
+      }
+
       final List<dynamic> decoded = jsonDecode(data);
 
       if (mounted) {
@@ -91,12 +103,15 @@ class _SavingsGoalState extends State<SavingsGoal> {
               'iconKey': map['iconKey']?.toString() ?? 'savings',
             };
           }).toList();
+          _isLoading = false;
         });
       }
     } catch (_) {
       if (mounted) {
         setState(() {
           goals = [];
+          _isLoading = false;
+          _errorMessage = 'Gagal memuat daftar target tabungan.';
         });
       }
     }
@@ -432,7 +447,7 @@ class _SavingsGoalState extends State<SavingsGoal> {
     final cardColor = isDark ? const Color(0xFF182131) : Colors.white;
     final inputBgColor = isDark ? const Color(0xFF202A3A) : Colors.grey.shade100;
     final textColor = isDark ? Colors.white : const Color(0xFF172033);
-    final mutedTextColor = isDark ? const Color(0xFFADB5C4) : Colors.grey.shade600;
+    final mutedTextColor = AppTokens.textMuted(context);
     final primaryBtnColor = isDark ? accentColor : const Color(0xFF172033);
     final primaryBtnTextColor = isDark ? const Color(0xFF172033) : Colors.white;
 
@@ -648,11 +663,12 @@ class _SavingsGoalState extends State<SavingsGoal> {
   }
 
   Widget buildGoalCard(Map<String, dynamic> goal, int index) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = isDark ? const Color(0xFF182131) : Colors.white;
-    final textColor = isDark ? Colors.white : const Color(0xFF172033);
-    final mutedTextColor = isDark ? const Color(0xFFADB5C4) : Colors.grey.shade600;
-    final iconColor = isDark ? const Color(0xFFE8B85C) : const Color(0xFF172033);
+    final isDark = AppTokens.isDark(context);
+    final cardColor = AppTokens.cardBg(context);
+    final textColor = AppTokens.textPrimary(context);
+    final mutedTextColor = AppTokens.textMuted(context);
+    final iconColor = AppTokens.accentOrNavy(context);
+    final successColor = AppTokens.incomeColor(context);
 
     final target = (goal['target'] as num).toDouble();
     final saved = (goal['saved'] as num).toDouble();
@@ -665,14 +681,7 @@ class _SavingsGoalState extends State<SavingsGoal> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: cardColor,
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.20 : 0.04),
-            blurRadius: 12,
-            offset: const Offset(0, 5),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(AppTokens.radiusLg),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -708,10 +717,10 @@ class _SavingsGoalState extends State<SavingsGoal> {
                     const SizedBox(height: 4),
                     Text(
                       completed
-                          ? 'Target tercapai 🎉'
+                          ? 'Target tercapai'
                           : getDeadlineText(goal['deadline']),
                       style: TextStyle(
-                        color: completed ? const Color(0xFF2E8B57) : mutedTextColor,
+                        color: completed ? successColor : mutedTextColor,
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                       ),
@@ -776,8 +785,8 @@ class _SavingsGoalState extends State<SavingsGoal> {
             children: [
               Text(
                 formatRupiah(saved),
-                style: const TextStyle(
-                  color: Color(0xFF2E8B57),
+                style: TextStyle(
+                  color: successColor,
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
                 ),
@@ -794,12 +803,12 @@ class _SavingsGoalState extends State<SavingsGoal> {
           ),
           const SizedBox(height: 9),
           ClipRRect(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(AppTokens.radiusSm),
             child: LinearProgressIndicator(
               value: progress,
               minHeight: 10,
               backgroundColor: isDark ? const Color(0xFF202A3A) : const Color(0xFFEDEDED),
-              color: completed ? const Color(0xFF2E8B57) : accentColor,
+              color: completed ? successColor : accentColor,
             ),
           ),
           const SizedBox(height: 9),
@@ -817,7 +826,7 @@ class _SavingsGoalState extends State<SavingsGoal> {
               Text(
                 completed ? 'Selesai' : 'Kurang ${formatRupiah(remaining)}',
                 style: TextStyle(
-                  color: completed ? const Color(0xFF2E8B57) : mutedTextColor,
+                  color: completed ? successColor : mutedTextColor,
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                 ),
@@ -835,7 +844,6 @@ class _SavingsGoalState extends State<SavingsGoal> {
     final bgColor = isDark ? const Color(0xFF0F1522) : const Color(0xFFF4F1EA);
     final cardColor = isDark ? const Color(0xFF182131) : const Color(0xFF172033);
     final textColor = isDark ? Colors.white : const Color(0xFF172033);
-    final mutedTextColor = isDark ? const Color(0xFFADB5C4) : Colors.grey.shade600;
     final primaryBtnColor = isDark ? accentColor : const Color(0xFF172033);
     final primaryBtnTextColor = isDark ? const Color(0xFF172033) : Colors.white;
 
@@ -857,8 +865,46 @@ class _SavingsGoalState extends State<SavingsGoal> {
           color: textColor,
         ),
       ),
-      body: goals.isEmpty
-          ? Center(
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : _errorMessage != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(30),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.error_outline_rounded,
+                          size: 52,
+                          color: AppTokens.expenseColor(context),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          _errorMessage!,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: textColor,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        ElevatedButton.icon(
+                          onPressed: loadGoals,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: primaryBtnColor,
+                            foregroundColor: primaryBtnTextColor,
+                          ),
+                          icon: const Icon(Icons.refresh_rounded),
+                          label: const Text('Coba Lagi'),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : goals.isEmpty
+                  ? Center(
               child: Padding(
                 padding: const EdgeInsets.all(30),
                 child: Column(
@@ -867,7 +913,7 @@ class _SavingsGoalState extends State<SavingsGoal> {
                     Icon(
                       Icons.savings_outlined,
                       size: 58,
-                      color: mutedTextColor,
+                      color: AppTokens.textMuted(context),
                     ),
                     const SizedBox(height: 14),
                     Text(
@@ -883,7 +929,7 @@ class _SavingsGoalState extends State<SavingsGoal> {
                       'Buat target pertama kamu dan mulai pantau progresnya.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: mutedTextColor,
+                        color: AppTokens.textMuted(context),
                         fontSize: 12,
                       ),
                     ),
@@ -901,66 +947,114 @@ class _SavingsGoalState extends State<SavingsGoal> {
                 ),
               ),
             )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 100),
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: cardColor,
-                    borderRadius: BorderRadius.circular(22),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.10),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: const Icon(
-                          Icons.savings_rounded,
-                          color: Color(0xFFE8B85C),
-                        ),
+          : Builder(
+              builder: (context) {
+                final totalSaved = goals.fold<double>(
+                  0,
+                  (sum, g) => sum + ((g['saved'] as num?)?.toDouble() ?? 0),
+                );
+                final totalTarget = goals.fold<double>(
+                  0,
+                  (sum, g) => sum + ((g['target'] as num?)?.toDouble() ?? 0),
+                );
+                final totalProgress = totalTarget > 0
+                    ? (totalSaved / totalTarget).clamp(0.0, 1.0)
+                    : 0.0;
+
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 100),
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        color: cardColor,
+                        borderRadius: BorderRadius.circular(AppTokens.radiusLg),
+                        border: isDark
+                            ? Border.all(
+                                color: accentColor.withValues(alpha: 0.35),
+                              )
+                            : null,
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Target Tabungan',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.10),
+                                  borderRadius:
+                                      BorderRadius.circular(AppTokens.radiusMd),
+                                ),
+                                child: const Icon(
+                                  Icons.savings_rounded,
+                                  color: Color(0xFFE8B85C),
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              '${goals.length} target aktif',
-                              style: const TextStyle(
-                                color: Colors.white60,
-                                fontSize: 11,
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'Ringkasan Progres',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      '${goals.length} target aktif • ${(totalProgress * 100).toInt()}%',
+                                      style: const TextStyle(
+                                        color: AppTokens.textMutedOnNavy,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+                          ClipRRect(
+                            borderRadius:
+                                BorderRadius.circular(AppTokens.radiusSm),
+                            child: LinearProgressIndicator(
+                              value: totalProgress,
+                              minHeight: 8,
+                              backgroundColor: Colors.white12,
+                              color: accentColor,
                             ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 18),
-                ...goals.asMap().entries.map(
-                      (entry) => buildGoalCard(
-                        entry.value,
-                        entry.key,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            '${formatRupiah(totalSaved)} dari ${formatRupiah(totalTarget)}',
+                            style: const TextStyle(
+                              color: AppTokens.textMutedOnNavy,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-              ],
+                    const SizedBox(height: 18),
+                    ...goals.asMap().entries.map(
+                          (entry) => buildGoalCard(
+                            entry.value,
+                            entry.key,
+                          ),
+                        ),
+                  ],
+                );
+              },
             ),
       floatingActionButton: FloatingActionButton(
+        tooltip: 'Tambah Target Tabungan',
         onPressed: showAddGoalDialog,
         backgroundColor: primaryBtnColor,
         foregroundColor: primaryBtnTextColor,

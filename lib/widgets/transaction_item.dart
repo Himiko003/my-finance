@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_tokens.dart';
+
 class TransactionItem extends StatelessWidget {
   final IconData icon;
   final String title;
   final String category;
   final String amount;
   final bool isIncome;
+  final VoidCallback? onTap;
 
   const TransactionItem({
     super.key,
@@ -14,35 +17,35 @@ class TransactionItem extends StatelessWidget {
     required this.category,
     required this.amount,
     required this.isIncome,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = isDark ? const Color(0xFF182131) : Colors.white;
-    final textColor = isDark ? Colors.white : const Color(0xFF172033);
-    final mutedTextColor = isDark ? const Color(0xFFADB5C4) : Colors.grey.shade600;
-    final color = isIncome ? const Color(0xFF2E8B57) : const Color(0xFFD35B5B);
+    final isDark = AppTokens.isDark(context);
+    final cardColor = AppTokens.cardBg(context);
+    final textColor = AppTokens.textPrimary(context);
+    final mutedTextColor = AppTokens.textMuted(context);
+    final color = isIncome
+        ? AppTokens.incomeColor(context)
+        : AppTokens.expenseColor(context);
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
+    final content = Container(
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
         color: cardColor,
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(AppTokens.radiusMd),
       ),
       child: Row(
         children: [
           CircleAvatar(
-            backgroundColor: color.withValues(alpha: isDark ? 0.20 : 0.10),
+            backgroundColor: color.withValues(alpha: isDark ? 0.20 : 0.12),
             child: Icon(
               icon,
               color: color,
             ),
           ),
-
           const SizedBox(width: 15),
-
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -54,9 +57,7 @@ class TransactionItem extends StatelessWidget {
                     color: textColor,
                   ),
                 ),
-
                 const SizedBox(height: 3),
-
                 Text(
                   category,
                   style: TextStyle(
@@ -67,7 +68,7 @@ class TransactionItem extends StatelessWidget {
               ],
             ),
           ),
-
+          const SizedBox(width: 8),
           Text(
             amount,
             style: TextStyle(
@@ -76,6 +77,26 @@ class TransactionItem extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+
+    if (onTap == null) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: content,
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+          onTap: onTap,
+          child: content,
+        ),
       ),
     );
   }

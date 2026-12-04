@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/transaction_model.dart';
 import '../services/transaction_service.dart';
 import '../services/category_service.dart';
+import '../theme/app_tokens.dart';
 
 class Statistics extends StatefulWidget {
   const Statistics({super.key});
@@ -13,6 +14,25 @@ class Statistics extends StatefulWidget {
 
 class _StatisticsState extends State<Statistics> {
   final Color accentColor = const Color(0xFFE8B85C);
+  DateTime _selectedMonth = DateTime(DateTime.now().year, DateTime.now().month);
+
+  void _previousMonth() {
+    setState(() {
+      _selectedMonth = DateTime(
+        _selectedMonth.year,
+        _selectedMonth.month - 1,
+      );
+    });
+  }
+
+  void _nextMonth() {
+    setState(() {
+      _selectedMonth = DateTime(
+        _selectedMonth.year,
+        _selectedMonth.month + 1,
+      );
+    });
+  }
 
   // ============================================================
   // FORMAT RUPIAH
@@ -57,20 +77,18 @@ class _StatisticsState extends State<Statistics> {
       'Desember',
     ];
 
-    return months[DateTime.now().month - 1];
+    return months[_selectedMonth.month - 1];
   }
 
   // ============================================================
-  // TRANSAKSI BULAN INI
+  // TRANSAKSI BULAN DIPILIH
   // ============================================================
 
   List<TransactionModel> get currentMonthTransactions {
-    final now = DateTime.now();
-
     return TransactionService.transactions.where(
       (transaction) {
-        return transaction.date.year == now.year &&
-            transaction.date.month == now.month;
+        return transaction.date.year == _selectedMonth.year &&
+            transaction.date.month == _selectedMonth.month;
       },
     ).toList();
   }
@@ -245,11 +263,11 @@ class _StatisticsState extends State<Statistics> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = isDark ? const Color(0xFF0F1522) : const Color(0xFFF4F1EA);
-    final cardColor = isDark ? const Color(0xFF182131) : Colors.white;
-    final textColor = isDark ? Colors.white : const Color(0xFF172033);
-    final mutedTextColor = isDark ? const Color(0xFFADB5C4) : Colors.grey.shade600;
+    final isDark = AppTokens.isDark(context);
+    final bgColor = AppTokens.pageBg(context);
+    final cardColor = AppTokens.cardBg(context);
+    final textColor = AppTokens.textPrimary(context);
+    final mutedTextColor = AppTokens.textMuted(context);
 
     final categories = sortedCategories;
 
@@ -302,7 +320,7 @@ class _StatisticsState extends State<Statistics> {
                 // ==================================================
 
                 Text(
-                  'Ringkasan ${getMonthName()}',
+                  'Ringkasan ${getMonthName()} ${_selectedMonth.year}',
                   style: TextStyle(
                     color: textColor,
                     fontSize: 25,
@@ -313,14 +331,74 @@ class _StatisticsState extends State<Statistics> {
                 const SizedBox(height: 5),
 
                 Text(
-                  'Lihat kondisi keuanganmu bulan ini.',
+                  'Bandingkan kondisi keuanganmu per bulan.',
                   style: TextStyle(
                     color: mutedTextColor,
                     fontSize: 13,
                   ),
                 ),
 
-                const SizedBox(height: 22),
+                const SizedBox(height: 18),
+
+                // ==================================================
+                // MONTH SELECTOR
+                // ==================================================
+
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isDark ? AppTokens.darkCard : AppTokens.navy,
+                    borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+                  ),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        tooltip: 'Bulan sebelumnya',
+                        onPressed: _previousMonth,
+                        icon: const Icon(
+                          Icons.arrow_back_ios_new_rounded,
+                          size: 17,
+                          color: Colors.white,
+                        ),
+                      ),
+                      Expanded(
+                        child: Column(
+                          children: [
+                            Text(
+                              getMonthName(),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            Text(
+                              '${_selectedMonth.year}',
+                              style: const TextStyle(
+                                color: AppTokens.textMutedOnNavy,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Bulan berikutnya',
+                        onPressed: _nextMonth,
+                        icon: const Icon(
+                          Icons.arrow_forward_ios_rounded,
+                          size: 17,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 18),
 
                 // ==================================================
                 // CASH FLOW
@@ -339,7 +417,7 @@ class _StatisticsState extends State<Statistics> {
                       const Text(
                         'CASH FLOW',
                         style: TextStyle(
-                          color: Colors.white54,
+                          color: AppTokens.textMutedOnNavy,
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 1.2,
@@ -366,7 +444,7 @@ class _StatisticsState extends State<Statistics> {
                             ? 'Keuangan bulan ini masih positif.'
                             : 'Pengeluaran bulan ini lebih besar dari pemasukan.',
                         style: const TextStyle(
-                          color: Colors.white60,
+                          color: AppTokens.textMutedOnNavy,
                           fontSize: 12,
                         ),
                       ),
@@ -387,8 +465,8 @@ class _StatisticsState extends State<Statistics> {
                         title: 'Pemasukan',
                         value: formatRupiah(totalIncome),
                         icon: Icons.south_west_rounded,
-                        iconColor: const Color(0xFF2E8B57),
-                        background: const Color(0xFF2E8B57).withValues(alpha: isDark ? 0.20 : 0.12),
+                        iconColor: AppTokens.incomeColor(context),
+                        background: AppTokens.incomeColor(context).withValues(alpha: isDark ? 0.20 : 0.12),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -397,8 +475,8 @@ class _StatisticsState extends State<Statistics> {
                         title: 'Pengeluaran',
                         value: formatRupiah(totalExpense),
                         icon: Icons.north_east_rounded,
-                        iconColor: const Color(0xFFD35B5B),
-                        background: const Color(0xFFD35B5B).withValues(alpha: isDark ? 0.20 : 0.12),
+                        iconColor: AppTokens.expenseColor(context),
+                        background: AppTokens.expenseColor(context).withValues(alpha: isDark ? 0.20 : 0.12),
                       ),
                     ),
                   ],
@@ -438,82 +516,84 @@ class _StatisticsState extends State<Statistics> {
                 const SizedBox(height: 28),
 
                 // ==================================================
-                // HIGHEST CATEGORY
+                // HIGHEST CATEGORY (only when data exists, R-05)
                 // ==================================================
 
-                Text(
-                  'Kategori Terbesar',
-                  style: TextStyle(
-                    color: textColor,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
+                if (categories.isNotEmpty) ...[
+                  Text(
+                    'Kategori Terbesar',
+                    style: TextStyle(
+                      color: textColor,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
-                ),
 
-                const SizedBox(height: 10),
+                  const SizedBox(height: 10),
 
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: cardColor,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: accentColor.withValues(alpha: isDark ? 0.25 : 0.20),
-                          borderRadius: BorderRadius.circular(14),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      color: cardColor,
+                      borderRadius: BorderRadius.circular(AppTokens.radiusLg),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: accentColor.withValues(alpha: isDark ? 0.25 : 0.20),
+                            borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+                          ),
+                          child: Icon(
+                            Icons.trending_up_rounded,
+                            color: accentColor,
+                            size: 24,
+                          ),
                         ),
-                        child: Icon(
-                          Icons.trending_up_rounded,
-                          color: accentColor,
-                          size: 24,
-                        ),
-                      ),
 
-                      const SizedBox(width: 13),
+                        const SizedBox(width: 13),
 
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Pengeluaran terbesar',
-                              style: TextStyle(
-                                color: mutedTextColor,
-                                fontSize: 11,
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Pengeluaran terbesar',
+                                style: TextStyle(
+                                  color: mutedTextColor,
+                                  fontSize: 11,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              highestCategory,
-                              style: TextStyle(
-                                color: textColor,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
+                              const SizedBox(height: 3),
+                              Text(
+                                highestCategory,
+                                style: TextStyle(
+                                  color: textColor,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
 
-                      Text(
-                        formatRupiah(highestCategoryAmount),
-                        style: const TextStyle(
-                          color: Color(0xFFD35B5B),
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
+                        Text(
+                          formatRupiah(highestCategoryAmount),
+                          style: TextStyle(
+                            color: AppTokens.expenseColor(context),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
 
-                const SizedBox(height: 28),
+                  const SizedBox(height: 28),
+                ],
 
                 // ==================================================
                 // CATEGORY BREAKDOWN
@@ -592,60 +672,10 @@ class _StatisticsState extends State<Statistics> {
                     padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
                       color: cardColor,
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(AppTokens.radiusLg),
                     ),
                     child: Column(
                       children: [
-                        // TOTAL
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Total pengeluaran',
-                                  style: TextStyle(
-                                    color: mutedTextColor,
-                                    fontSize: 10,
-                                  ),
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  formatRupiah(totalExpense),
-                                  style: TextStyle(
-                                    color: textColor,
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: isDark
-                                    ? const Color(0xFF202A3A)
-                                    : const Color(0xFFE9ECF2),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Text(
-                                '${categories.length} kategori',
-                                style: TextStyle(
-                                  color: textColor,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-
-                        const SizedBox(height: 22),
-
                         // BAR LIST
                         ...categories.asMap().entries.map(
                           (item) {
@@ -694,7 +724,7 @@ class _StatisticsState extends State<Statistics> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Statistik di atas hanya menghitung transaksi pada bulan ${getMonthName()} tahun ini.',
+                          'Statistik di atas menampilkan transaksi pada bulan ${getMonthName()} ${_selectedMonth.year}.',
                           style: TextStyle(
                             color: mutedTextColor,
                             fontSize: 11,
